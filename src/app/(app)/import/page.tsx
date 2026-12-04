@@ -1,0 +1,128 @@
+"use client";
+import { useCallback, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Download } from "lucide-react";
+import { toast } from "sonner";
+import { PageHeader } from "@/components/shared/page-header";
+import { Tabs, TabsContent, TabsList, TabsTrigger, Card } from "@/components/ui/misc";
+import { Dropzone } from "@/components/import/dropzone";
+import { ImportPreview } from "@/components/import/import-preview";
+import { ConnectPanel } from "@/components/import/connect-panel";
+import { ManualCourseForm } from "@/components/import/manual-course-form";
+import { api } from "@/lib/api";
+import type { ImportReport } from "@/lib/import/types";
+import type { DataOrigin } from "@/types/domain";
+import { useWorkspace } from "@/stores/workspace-store";
+import { importBackup, isBackup } from "@/lib/export/backup";
+
+const MAX = 15 * 1024 * 1024;
+
+export default function ImportPage() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const [tab, setTab] = useState(params.get("method") ?? "html");
+  const [report, setReport] = useState<{ r: ImportReport; origin: DataOrigin } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const applyImport = useWorkspace((s) => s.applyImport);
+  const hasExisting = useWorkspace((s) => s.workspace.courses.length > 0 && !s.workspace.isDemo);
+  const studentId = useWorkspace((s) => s.workspace.student.id);
+
+  const handleFile = async (file: File, kind: "html" | "csv" | "json") => {
+    if (file.size > MAX) return toast.error("File is larger than 15 MB.");
+    const ok = kind === "html" ? /\.html?$/i.test(file.name) : kind === "csv" ? /\.(csv|txt)$/i.test(file.name) : /\.json$/i.test(file.name);
+    if (!ok) return toast.error(`Please choose a ${kind === "html" ? ".html or .htm" : `.${kind}`} file.`);
+    setBusy(true);
+    try {
+      const content = await file.text();
+      if (kind === "json" && isBackup(content)) {
+        if (!confirm("This is a GradeOS backup. Restoring replaces all data on this device. Continue?")) return;
+        const res = importBackup(content);
+        if (!res.ok) return toast.error(res.error);
+        toast.success("Backup restored");
+        router.push("/dashboard");
+        return;
+      }
+      const r = await api<{ report: ImportReport }>("/api/import/parse", { method: "POST", body: JSON.stringify({ kind, content, filename: file.name, storeRaw: true, studentId }) });
+      setReport({ r: r.report, origin: kind === "html" ? "import-html" : kind === "csv" ? "import-csv" : "import-json" });
+    } catch (e) {
+      toast.error((e as Error).message || "Could not read the file.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onSyncReport = useCallback((r: ImportReport) => setReport({ r, origin: "sync" }), []);
+
+  const confirm_ = (mode: "merge" | "replace") => {
+    if (!report) return;
+    const s = applyImport(report.r, report.origin, mode);
+    toast.success(`Imported: ${s.coursesAdded} new and ${s.coursesUpdated} updated courses · ${s.assignmentsAdded} new, ${s.assignmentsUpdated} changed assignments${s.duplicatesMerged ? ` · ${s.duplicatesMerged} duplicates merged` : ""}.`);
+    setReport(null);
+    router.push("/dashboard");
+  };
+
+  return (
+    <div>
+      <PageHeader title="Import & Sync" description="Bring in your grades from Infinite Campus. Every import is previewed before anything is saved." />
+      {report ? (
+        <ImportPreview report={report.r} hasExisting={hasExisting} onCancel={() => setReport(null)} onConfirm={confirm_} />
+      ) : (
+        <Tabs value={tab} onValueChange={setTab}>
+          <TabsList className="mb-4 flex-wrap">
+            <TabsTrigger value="connect">Connect</TabsTrigger>
+            <TabsTrigger value="html">HTML</TabsTrigger>
+            <TabsTrigger value="csv">CSV</TabsTrigger>
+            <TabsTrigger value="json">JSON</TabsTrigger>
+            <TabsTrigger value="manual">Manual entry</TabsTrigger>
+          </TabsList>
+          <TabsContent value="connect">
+            <ConnectPanel onReport={onSyncReport} />
+          </TabsContent>
+          <TabsContent value="html" className="space-y-4">
+            <Dropzone accept=".html,.htm,text/html" busy={busy} onFile={(f) => handleFile(f, "html")} label="Drop a saved Infinite Campus page (.html / .htm)" hint="In Infinite Campus, open Grades → a course → expand all categories, then use your browser's File → Save Page As. Scripts in the file are never run." />
+            <Steps />
+          </TabsContent>
+          <TabsContent value="csv" className="space-y-4">
+            <Dropzone accept=".csv,text/csv" busy={busy} onFile={(f) => handleFile(f, "csv")} label="Drop a CSV file" hint="One row per assignment. Columns: course, category, category_weight, assignment, due_date, earned, possible, missing…" />
+            <TemplateLinks />
+          </TabsContent>
+          <TabsContent value="json" className="space-y-4">
+            <Dropzone accept=".json,application/json" busy={busy} onFile={(f) => handleFile(f, "json")} label="Drop a JSON file" hint="Accepts the GradeOS JSON template, a GradeOS backup, or Infinite Campus grade data saved as JSON (best effort)." />
+            <TemplateLinks />
+          </TabsContent>
+          <TabsContent value="manual">
+            <ManualCourseForm />
+          </TabsContent>
+        </Tabs>
+      )}
+    </div>
+  );
+}
+
+function TemplateLinks() {
+  return (
+    <Card className="flex flex-wrap items-center gap-3 p-4 text-sm">
+      <span className="text-muted-foreground">Download a template:</span>
+      {["csv", "json", "html"].map((k) => (
+        <a key={k} href={`/api/templates/${k}`} className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs hover:bg-muted" download>
+          <Download className="size-3.5" /> {k.toUpperCase()}
+        </a>
+      ))}
+    </Card>
+  );
+}
+
+function Steps() {
+  return (
+    <Card className="p-4 text-sm">
+      <h3 className="font-medium">Saving your grades page</h3>
+      <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted-foreground">
+        <li>Sign in at classlink.srvusd.net and open Infinite Campus.</li>
+        <li>Go to <em>Grades</em>, choose a course, and expand assignment details for each category.</li>
+        <li>Press <kbd className="font-mono">Ctrl/⌘ S</kbd> and save as “Webpage, HTML only” or “Complete”.</li>
+        <li>Drop the file above. Repeat for other courses — imports merge by course name.</li>
+      </ol>
+      <TemplateLinks />
+    </Card>
+  );
+}

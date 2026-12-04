@@ -1,0 +1,10 @@
+node_modules
+.next
+*.tsbuildinfo
+next-env.d.ts
+prisma/data/
+.env.local
+playwright-report
+test-results
+tsconfig.tsbuildinfo
+*.zip

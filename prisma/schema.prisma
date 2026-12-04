@@ -1,0 +1,250 @@
+// GradeOS — local-first SQLite schema.
+// Actual imported data (Course/GradingCategory/Assignment) is stored separately
+// from hypothetical data (Scenario/AssignmentOverride/ScenarioAssignment).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Student {
+  id           String          @id
+  displayName  String?
+  school       String?
+  grade        String?
+  isDemo       Boolean         @default(false)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  lastSyncedAt DateTime?
+  syncStatus   String          @default("never")
+  syncMessage  String?
+  lastOrigin   String?
+  periods      GradingPeriod[]
+  scales       GradingScale[]
+  courses      Course[]
+  scenarios    Scenario[]
+  snapshots    GradeSnapshot[]
+  syncSessions SyncSession[]
+  settings     AppSettings?
+  rawImports   RawImport[]
+}
+
+model GradingPeriod {
+  id        String       @id
+  studentId String
+  student   Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  name      String
+  startDate String?
+  endDate   String?
+  courses   Course[]
+  assignments Assignment[]
+
+  @@index([studentId])
+}
+
+model GradingScale {
+  id        String   @id
+  studentId String
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  name      String
+  /// JSON array of { letter, min }
+  tiersJson String
+  courses   Course[]
+
+  @@index([studentId])
+}
+
+model Course {
+  id              String            @id
+  studentId       String
+  student         Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  gradingPeriodId String?
+  gradingPeriod   GradingPeriod?    @relation(fields: [gradingPeriodId], references: [id], onDelete: SetNull)
+  scaleId         String?
+  scale           GradingScale?     @relation(fields: [scaleId], references: [id], onDelete: SetNull)
+  name            String
+  teacher         String?
+  section         String?
+  period          String?
+  room            String?
+  model           String            @default("weighted")
+  weightPolicy    String            @default("normalize")
+  missingPolicy   String            @default("exclude")
+  dropMode        String            @default("lowest-percent")
+  letterRounding  Int?
+  reportedPercent Float?
+  reportedLetter  String?
+  credits         Float             @default(5)
+  gpaWeighted     Boolean           @default(false)
+  includeInGpa    Boolean           @default(true)
+  sortOrder       Int               @default(0)
+  targetPercent   Float?
+  origin          String
+  sourceId        String?
+  importedAt      DateTime?
+  categories      GradingCategory[]
+  assignments     Assignment[]
+  snapshots       GradeSnapshot[]
+
+  @@unique([studentId, sourceId])
+  @@index([studentId, sortOrder])
+}
+
+model GradingCategory {
+  id          String       @id
+  courseId    String
+  course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  name        String
+  weight      Float        @default(0)
+  dropLowest  Int          @default(0)
+  excluded    Boolean      @default(false)
+  extraCredit Boolean      @default(false)
+  sortOrder   Int          @default(0)
+  assignments Assignment[]
+
+  @@unique([courseId, name])
+}
+
+model Assignment {
+  id              String               @id
+  courseId        String
+  course          Course               @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  categoryId      String
+  category        GradingCategory      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  gradingPeriodId String?
+  gradingPeriod   GradingPeriod?       @relation(fields: [gradingPeriodId], references: [id], onDelete: SetNull)
+  name            String
+  dueDate         String?
+  assignedDate    String?
+  earned          Float?
+  possible        Float
+  multiplier      Float                @default(1)
+  excluded        Boolean              @default(false)
+  missing         Boolean              @default(false)
+  late            Boolean              @default(false)
+  incomplete      Boolean              @default(false)
+  exempt          Boolean              @default(false)
+  dropped         Boolean              @default(false)
+  turnedIn        Boolean              @default(false)
+  scoreText       String?
+  comments        String?
+  origin          String
+  sourceId        String?
+  importedAt      DateTime?
+  /// Stable de-duplication key: source id when available, otherwise a hash of
+  /// category + name + due date + possible points.
+  dedupeKey       String
+  overrides       AssignmentOverride[]
+
+  @@unique([courseId, dedupeKey])
+  @@index([categoryId])
+  @@index([courseId, dueDate])
+}
+
+model Scenario {
+  id                 String               @id
+  studentId          String
+  student            Student              @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  name               String
+  description        String?
+  /// JSON map courseId → target percent
+  targetsJson        String               @default("{}")
+  /// JSON map courseId → calculation setting overrides
+  courseSettingsJson String               @default("{}")
+  isActive           Boolean              @default(false)
+  createdAt          DateTime
+  updatedAt          DateTime
+  overrides          AssignmentOverride[]
+  assignments        ScenarioAssignment[]
+
+  @@index([studentId])
+}
+
+model AssignmentOverride {
+  id           String     @id @default(cuid())
+  scenarioId   String
+  scenario     Scenario   @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  assignmentId String
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  earnedSet    Boolean    @default(false)
+  earned       Float?
+  possible     Float?
+  excluded     Boolean?
+
+  @@unique([scenarioId, assignmentId])
+}
+
+model ScenarioAssignment {
+  id         String   @id
+  scenarioId String
+  scenario   Scenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  courseId   String
+  categoryId String
+  name       String
+  type       String
+  earned     Float?
+  possible   Float
+  multiplier Float    @default(1)
+  dueDate    String?
+  notes      String?
+  enabled    Boolean  @default(true)
+  createdAt  DateTime
+
+  @@index([scenarioId])
+}
+
+model GradeSnapshot {
+  id             String   @id
+  studentId      String
+  student        Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  courseId       String
+  course         Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  takenAt        DateTime
+  percent        Float?
+  letter         String?
+  /// JSON array of { categoryId, name, percent }
+  categoriesJson String
+  source         String
+
+  @@index([courseId, takenAt])
+}
+
+model SyncSession {
+  id        String    @id @default(cuid())
+  studentId String
+  student   Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  method    String
+  state     String
+  message   String?
+  startedAt DateTime  @default(now())
+  endedAt   DateTime?
+  // Deliberately no cookie, token or credential columns.
+
+  @@index([studentId, startedAt])
+}
+
+model AppSettings {
+  id        String   @id @default(cuid())
+  studentId String   @unique
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  /// JSON blob of UI preferences (theme, accent, GPA rules, precision…)
+  json      String
+  updatedAt DateTime @updatedAt
+}
+
+model RawImport {
+  id        String   @id @default(cuid())
+  studentId String
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  kind      String
+  filename  String?
+  /// Raw text of the imported file (scripts are never executed). Capped in size.
+  content   String
+  createdAt DateTime @default(now())
+
+  @@index([studentId])
+}

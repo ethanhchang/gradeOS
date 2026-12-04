@@ -1,0 +1,91 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 40 20% 98%;
+    --foreground: 240 10% 8%;
+    --sidebar: 40 14% 96%;
+    --card: 0 0% 100%;
+    --elevated: 0 0% 100%;
+    --popover: 0 0% 100%;
+    --muted: 40 10% 94%;
+    --muted-foreground: 240 4% 40%;
+    --subtle: 240 4% 58%;
+    --border: 40 6% 88%;
+    --input: 40 6% 84%;
+    --primary: 239 72% 56%;
+    --primary-foreground: 0 0% 100%;
+    --ring: 239 72% 56%;
+    --grade-a: 158 64% 36%;
+    --grade-b: 199 80% 40%;
+    --grade-c: 38 92% 42%;
+    --grade-d: 24 90% 48%;
+    --grade-f: 347 75% 50%;
+    color-scheme: light;
+  }
+  .dark {
+    --background: 240 6% 5%;
+    --foreground: 240 6% 92%;
+    --sidebar: 240 5% 7%;
+    --card: 240 5% 8%;
+    --elevated: 240 5% 10%;
+    --popover: 240 5% 10%;
+    --muted: 240 4% 13%;
+    --muted-foreground: 240 5% 62%;
+    --subtle: 240 4% 44%;
+    --border: 240 4% 16%;
+    --input: 240 4% 20%;
+    --primary: 243 85% 68%;
+    --primary-foreground: 240 10% 6%;
+    --ring: 243 85% 68%;
+    --grade-a: 156 62% 50%;
+    --grade-b: 196 80% 56%;
+    --grade-c: 40 92% 56%;
+    --grade-d: 24 92% 58%;
+    --grade-f: 349 85% 64%;
+    color-scheme: dark;
+  }
+  [data-accent="violet"] { --primary: 262 72% 58%; --ring: 262 72% 58%; }
+  .dark[data-accent="violet"] { --primary: 263 85% 72%; --ring: 263 85% 72%; }
+  [data-accent="cyan"] { --primary: 192 85% 38%; --ring: 192 85% 38%; }
+  .dark[data-accent="cyan"] { --primary: 188 86% 55%; --ring: 188 86% 55%; }
+  [data-accent="emerald"] { --primary: 160 70% 34%; --ring: 160 70% 34%; }
+  .dark[data-accent="emerald"] { --primary: 156 62% 52%; --ring: 156 62% 52%; }
+  [data-accent="rose"] { --primary: 346 72% 50%; --ring: 346 72% 50%; }
+  .dark[data-accent="rose"] { --primary: 349 85% 66%; --ring: 349 85% 66%; }
+  [data-accent="amber"] { --primary: 32 90% 44%; --ring: 32 90% 44%; }
+  .dark[data-accent="amber"] { --primary: 40 92% 58%; --ring: 40 92% 58%; }
+
+  * { @apply border-border; }
+  html { -webkit-tap-highlight-color: transparent; }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "cv11", "ss01", "ss03";
+  }
+  :focus-visible { @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background; }
+  ::selection { background: hsl(var(--primary) / 0.25); }
+}
+
+@layer utilities {
+  .tabular { font-variant-numeric: tabular-nums; }
+  .scrollbar-thin { scrollbar-width: thin; }
+  .hairline { box-shadow: inset 0 0 0 1px hsl(var(--border)); }
+  .surface { @apply bg-card border border-border rounded-lg; }
+  .text-balance { text-wrap: balance; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+.reduce-motion *, .reduce-motion *::before, .reduce-motion *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+
+@media print {
+  aside, header, .no-print { display: none !important; }
+  main { padding: 0 !important; }
+}
+
+@keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+@keyframes dialogIn { from { opacity: 0; transform: translate(-50%, -48%) scale(.98) } to { opacity: 1; transform: translate(-50%, -50%) scale(1) } }
+.animate-in { animation: fadeIn 120ms ease-out; }
