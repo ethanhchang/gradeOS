@@ -199,14 +199,24 @@ function parseInfiniteCampusLike(root: unknown): { courses: ParsedCourse[]; issu
     if (Array.isArray(list) && list.some((x) => isObj(x) && looksLikeAssignment(x))) {
       const target = c ?? ensureUnknownCourse();
       const catName = cleanText(pick(node, ["name", "categoryName", "groupName"]), 120) || "Uncategorized";
-      const weight = parseNumber(pick(node, ["weight", "categoryWeight"]));
+      const weight = parseNumber(pick(node, ["weight", "categoryWeight", "groupWeight", "weightPercent"]));
       const isWeighted = node.isWeighted;
       let cat = target.categories.find((k) => k.name === catName);
       if (!cat) {
         cat = { name: catName, weight: isWeighted === false ? null : weight, excluded: bool(node.exclude) || bool(node.isExcluded) || undefined, assignments: [] };
         target.categories.push(cat);
       }
-      for (const a of list) if (isObj(a) && looksLikeAssignment(a)) cat.assignments.push(toAssignment(a));
+      if (cat.weight == null && weight != null && isWeighted !== false) cat.weight = weight;
+      // The same category often appears once per grading task; keep one copy of each assignment.
+      const keyOf = (x: ParsedAssignment) => x.sourceId ?? `${x.name.toLowerCase()}|${x.dueDate ?? ""}|${x.possible ?? ""}`;
+      const seen = new Set(cat.assignments.map(keyOf));
+      for (const a of list) {
+        if (!isObj(a) || !looksLikeAssignment(a)) continue;
+        const parsed = toAssignment(a);
+        if (seen.has(keyOf(parsed))) continue;
+        seen.add(keyOf(parsed));
+        cat.assignments.push(parsed);
+      }
       if (isWeighted === false && target.model == null) target.model = "points";
       return;
     }

@@ -55,34 +55,44 @@ export async function importViaApi(page: Page): Promise<ImportReport | null> {
   if (!list.ok || !list.body) return null;
   const ids = new Set<string>();
   collectSectionIds(list.body, ids);
-  const details: unknown[] = [];
+  const details = new Map<string, unknown>();
   for (const id of [...ids].slice(0, 30)) {
     const d = await pageFetchJson(page, IC_GRADE_ENDPOINTS.detail(id));
-    if (d.ok && d.body) details.push(d.body);
+    if (d.ok && d.body) details.set(id, d.body);
   }
-  const combined = details.length ? { courses: list.body, details } : list.body;
-  const report = parseJsonValue(details.length ? mergeCourseNames(list.body, details) : combined);
+  const report = parseJsonValue(details.size ? combineIcPayloads(list.body, details) : list.body);
   return report.stats.assignments > 0 ? report : null;
 }
 
-/** Detail payloads may omit the course name; attach it from the list payload. */
-function mergeCourseNames(list: unknown, details: unknown[]): unknown {
-  const names = new Map<string, Record<string, unknown>>();
+const SECTION_FIELDS = ["courseName", "sectionName", "courseID", "teacherDisplay", "teacherName", "periodName", "roomName", "termName"];
+
+/** Course metadata (name, teacher, period…) for every section in the list payload, keyed by sectionID. */
+export function sectionMetadata(list: unknown): Map<string, Record<string, unknown>> {
+  const meta = new Map<string, Record<string, unknown>>();
   const walk = (n: unknown, d = 0) => {
     if (d > 12 || !n || typeof n !== "object") return;
     if (Array.isArray(n)) return n.forEach((x) => walk(x, d + 1));
     const o = n as Record<string, unknown>;
-    if (o.sectionID != null && o.courseName != null) names.set(String(o.sectionID), o);
+    if (o.sectionID != null && (o.courseName != null || o.sectionName != null)) {
+      const id = String(o.sectionID);
+      const entry = meta.get(id) ?? { sectionID: o.sectionID };
+      for (const k of SECTION_FIELDS) if (entry[k] == null && o[k] != null && typeof o[k] !== "object") entry[k] = o[k];
+      meta.set(id, entry);
+    }
     Object.values(o).forEach((v) => walk(v, d + 1));
   };
   walk(list);
-  return details.map((d) => {
-    if (!d || typeof d !== "object" || Array.isArray(d)) return d;
-    const o = d as Record<string, unknown>;
-    const sid = o.sectionID ?? (Array.isArray(o.details) ? (o.details[0] as Record<string, unknown> | undefined)?.sectionID : undefined);
-    const meta = sid != null ? names.get(String(sid)) : undefined;
-    return meta && o.courseName == null ? { courseName: meta.courseName, sectionID: meta.sectionID, teacherDisplay: meta.teacherDisplay, ...o } : o;
-  });
+  return meta;
+}
+
+/**
+ * Pair each per-section detail payload with the section it was requested for.
+ * Detail payloads usually omit the course name, so without this every
+ * category would land in one unnamed course.
+ */
+export function combineIcPayloads(list: unknown, details: Map<string, unknown>): unknown {
+  const meta = sectionMetadata(list);
+  return [...details].map(([id, body]) => ({ ...(meta.get(id) ?? { sectionID: id, courseName: `Section ${id}` }), sectionDetail: body }));
 }
 
 export async function importViaPageHtml(page: Page): Promise<ImportReport> {

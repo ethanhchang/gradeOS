@@ -39,3 +39,35 @@ describe("ClassLink / IC URL detection", () => {
     expect(isInfiniteCampusApp("https://x.infinitecampus.org/campus/apps/portal/student/grades")).toBe(true);
   });
 });
+
+import { combineIcPayloads } from "@/lib/sync/infinite-campus";
+import { parseJsonValue } from "@/lib/import/json-parser";
+
+describe("Infinite Campus API payload pairing", () => {
+  // Shapes modelled on the Campus Student portal: a list of enrollments → terms → courses,
+  // and per-section detail payloads that do NOT repeat the course name.
+  const list = [{ enrollmentID: 1, terms: [{ termName: "S1", courses: [
+    { sectionID: 101, courseName: "AP Biology", teacherDisplay: "Rivera, A", periodName: "2", gradingTasks: [{ taskName: "Semester", progressScore: "A-", progressPercent: 91.2 }] },
+    { sectionID: 202, courseName: "Spanish 3", teacherDisplay: "Morales, S", periodName: "5", gradingTasks: [] },
+  ] }] }];
+  const cat = (name: string, weight: number, assignments: object[]) => ({ name, weight, isWeighted: true, assignments });
+  const a = (id: number, name: string, earned: number | null, total: number) => ({ objectSectionID: id, assignmentName: name, scorePoints: earned, totalPoints: total, dueDate: "2026-09-10" });
+  const bioCats = [cat("Tests", 60, [a(1, "Unit 1 Test", 45, 50)]), cat("Labs", 40, [a(2, "Enzyme Lab", 18, 20)])];
+  const details = new Map<string, unknown>([
+    // Two grading tasks repeat the same categories — assignments must not double.
+    ["101", { details: [{ task: { taskName: "Progress" }, categories: bioCats }, { task: { taskName: "Semester" }, categories: bioCats }] }],
+    ["202", { details: [{ categories: [cat("Quizzes", 30, [a(3, "Quiz 1", 27, 30)]), cat("Exams", 70, [a(4, "Examen 1", 80, 100)])] }] }],
+  ]);
+
+  it("keeps each class separate with its categories and weights", () => {
+    const r = parseJsonValue(combineIcPayloads(list, details));
+    expect(r.courses.map((c) => c.name)).toEqual(["AP Biology", "Spanish 3"]);
+    const bio = r.courses[0]!;
+    expect(bio.teacher).toBe("Rivera, A");
+    expect(bio.model).toBe("weighted");
+    expect(bio.categories.map((k) => [k.name, k.weight, k.assignments.length])).toEqual([["Tests", 60, 1], ["Labs", 40, 1]]);
+    expect(r.courses[1]!.categories.map((k) => k.weight)).toEqual([30, 70]);
+    expect(r.issues.some((i) => /without a course name/.test(i.message))).toBe(false);
+    expect(r.stats.assignments).toBe(4);
+  });
+});
