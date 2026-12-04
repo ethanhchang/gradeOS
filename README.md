@@ -36,7 +36,7 @@ Deploy free on Vercel:
 To build browser-only mode anywhere else: `GRADEOS_HOSTED=1 npm run build`.
 
 Differences from the computer version:
-- **No Connect** — the sign-in browser must run on your own computer. Import with Connect on the computer version, then Settings → Export & backup → **Full backup**, and restore that file on the website's Import → JSON tab. Saved Infinite Campus pages, CSV and manual entry also work.
+- **Bookmark import instead of Connect.** Import → Infinite Campus shows a **GradeOS Import** button to drag to your bookmarks bar. Sign in to Infinite Campus as usual and click the bookmark: it reads your grades from your own signed-in tab (same data the portal shows, same requests the page itself makes) and hands them to the GradeOS tab with `postMessage`. GradeOS accepts the data only from an `https://….infinitecampus.org` page that opened it, and shows a preview before saving. If the hand-off is blocked, the bookmark downloads `gradeos-infinite-campus.json` to import on the JSON tab. Like Connect, it uses Infinite Campus portal endpoints that have not been verified against SRVUSD.
 - **Each device keeps its own copy.** Use backup/restore to move data. Clearing the browser's site data deletes it.
 
 ## Getting your grades in

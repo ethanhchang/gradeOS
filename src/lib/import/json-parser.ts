@@ -11,6 +11,7 @@
 import { z } from "zod";
 import { cleanText, parseDate, parseNumber } from "@/lib/utilities/sanitize";
 import { parseScore, finalizeReport } from "./score";
+import { combineIcPayloads, isIcBundle } from "./ic-payload";
 import { EMPTY_FLAGS, type ImportIssue, type ImportReport, type ParsedAssignment, type ParsedCategory, type ParsedCourse } from "./types";
 
 const flagFields = {
@@ -59,6 +60,11 @@ export function parseJsonText(text: string): ImportReport {
 }
 
 export function parseJsonValue(data: unknown): ImportReport {
+  // Saved by the GradeOS bookmark from an Infinite Campus tab.
+  if (isIcBundle(data)) {
+    const r = parseJsonValue(combineIcPayloads(data.list, data.details));
+    return { ...r, format: "json", strategy: "infinite-campus (bookmark)" };
+  }
   const t = templateSchema.safeParse(data);
   if (t.success) return fromTemplate(t.data);
   const ic = parseInfiniteCampusLike(data);

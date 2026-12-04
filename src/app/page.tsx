@@ -48,7 +48,7 @@ export default function Landing() {
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-2.5 sm:flex-row">
             <Button size="lg" asChild>
-              {HOSTED ? <Link href="/import?method=html"><FileCode2 /> Import my grades</Link> : <Link href="/import?method=connect"><Link2 /> Connect Infinite Campus</Link>}
+              {HOSTED ? <Link href="/import?method=connect"><FileCode2 /> Import my grades</Link> : <Link href="/import?method=connect"><Link2 /> Connect Infinite Campus</Link>}
             </Button>
             <Button size="lg" variant="outline" asChild>
               {HOSTED ? <Link href="/import?method=json"><Upload /> Restore a backup</Link> : <Link href="/import?method=html"><FileCode2 /> Import HTML</Link>}

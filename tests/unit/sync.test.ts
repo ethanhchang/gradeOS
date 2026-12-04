@@ -71,3 +71,38 @@ describe("Infinite Campus API payload pairing", () => {
     expect(r.stats.assignments).toBe(4);
   });
 });
+
+import { bookmarkletHref, bookmarkletSource } from "@/lib/import/bookmarklet";
+import { IC_ORIGIN_RE } from "@/lib/import/ic-payload";
+
+describe("GradeOS Import bookmark", () => {
+  it("is valid JavaScript and points at the GradeOS origin", () => {
+    const src = bookmarkletSource("https://gradeos.example.app");
+    expect(() => new Function(src)).not.toThrow();
+    expect(src).toContain('"https://gradeos.example.app"');
+    const href = bookmarkletHref("https://gradeos.example.app");
+    expect(href.startsWith("javascript:")).toBe(true);
+    expect(() => new Function(decodeURIComponent(href.slice("javascript:".length)))).not.toThrow();
+  });
+
+  it("only trusts Infinite Campus origins", () => {
+    expect(IC_ORIGIN_RE.test("https://srvusd.infinitecampus.org")).toBe(true);
+    expect(IC_ORIGIN_RE.test("https://campus.srvusd.infinitecampus.org")).toBe(true);
+    for (const bad of ["http://srvusd.infinitecampus.org", "https://infinitecampus.org.evil.com", "https://evilinfinitecampus.org", "https://srvusd.infinitecampus.org:8443"]) {
+      expect(IC_ORIGIN_RE.test(bad)).toBe(false);
+    }
+  });
+
+  it("imports a file saved by the bookmark's fallback, class by class", () => {
+    const list = [{ courses: [{ sectionID: 7, courseName: "Chemistry", teacherDisplay: "Huang" }, { sectionID: 8, courseName: "US History" }] }];
+    const bundle = {
+      type: "gradeos-ic-v1", list,
+      details: {
+        "7": { details: [{ categories: [{ name: "Tests", weight: 70, assignments: [{ assignmentName: "Test 1", scorePoints: 40, totalPoints: 50 }] }, { name: "Labs", weight: 30, assignments: [{ assignmentName: "Lab 1", scorePoints: 9, totalPoints: 10 }] }] }] },
+        "8": { details: [{ categories: [{ name: "Essays", weight: 100, assignments: [{ assignmentName: "DBQ", scorePoints: 85, totalPoints: 100 }] }] }] },
+      },
+    };
+    const r = parseJsonValue(JSON.parse(JSON.stringify(bundle)));
+    expect(r.courses.map((c) => [c.name, c.categories.map((k) => `${k.name}:${k.weight}`)])).toEqual([["Chemistry", ["Tests:70", "Labs:30"]], ["US History", ["Essays:100"]]]);
+  });
+});

@@ -1,13 +1,14 @@
 "use client";
 import { useCallback, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Download, Laptop } from "lucide-react";
+import { Download } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/shared/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger, Card } from "@/components/ui/misc";
 import { Dropzone } from "@/components/import/dropzone";
 import { ImportPreview } from "@/components/import/import-preview";
 import { ConnectPanel } from "@/components/import/connect-panel";
+import { BookmarkImport } from "@/components/import/bookmark-import";
 import { ManualCourseForm } from "@/components/import/manual-course-form";
 import { api } from "@/lib/api";
 import type { ImportReport } from "@/lib/import/types";
@@ -80,14 +81,19 @@ export default function ImportPage() {
       ) : (
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="mb-4 flex-wrap">
-            <TabsTrigger value="connect">Connect</TabsTrigger>
+            <TabsTrigger value="connect">{HOSTED ? "Infinite Campus" : "Connect"}</TabsTrigger>
             <TabsTrigger value="html">HTML</TabsTrigger>
             <TabsTrigger value="csv">CSV</TabsTrigger>
             <TabsTrigger value="json">JSON</TabsTrigger>
             <TabsTrigger value="manual">Manual entry</TabsTrigger>
           </TabsList>
           <TabsContent value="connect">
-            {HOSTED ? <HostedConnectNotice /> : <ConnectPanel onReport={onSyncReport} />}
+            {HOSTED ? <BookmarkImport /> : (
+              <div className="space-y-4">
+                <ConnectPanel onReport={onSyncReport} />
+                <BookmarkImport />
+              </div>
+            )}
           </TabsContent>
           <TabsContent value="html" className="space-y-4">
             <Dropzone accept=".html,.htm,text/html" busy={busy} onFile={(f) => handleFile(f, "html")} label="Drop a saved Infinite Campus page (.html / .htm)" hint="In Infinite Campus, open Grades → a course → expand all categories, then use your browser's File → Save Page As. Scripts in the file are never run." />
@@ -107,23 +113,6 @@ export default function ImportPage() {
         </Tabs>
       )}
     </div>
-  );
-}
-
-function HostedConnectNotice() {
-  return (
-    <Card className="space-y-3 p-5 text-sm">
-      <h3 className="flex items-center gap-2 font-medium"><Laptop className="size-4 text-primary" /> Connect works in the computer version</h3>
-      <p className="text-muted-foreground">
-        Connect opens a separate browser window where you sign in to SRVUSD yourself. That window has to run on your own computer, so this website can&apos;t offer it — your school login never goes through a website you don&apos;t control.
-      </p>
-      <p className="font-medium">To get your grades onto this device:</p>
-      <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
-        <li><strong className="font-medium text-foreground">From the computer version:</strong> import with Connect, then go to Settings → Export &amp; backup → Full backup (JSON). Open this site on your other device and restore that file on the JSON tab.</li>
-        <li><strong className="font-medium text-foreground">From a saved page:</strong> on a computer, save your Infinite Campus Grades page and import it on the HTML tab.</li>
-        <li><strong className="font-medium text-foreground">By hand:</strong> use Manual entry.</li>
-      </ol>
-    </Card>
   );
 }
 
