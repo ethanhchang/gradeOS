@@ -8,6 +8,7 @@ import { makeBackup } from "@/lib/export/backup";
 import { assignmentsCsv, coursesCsv } from "@/lib/export/csv";
 import { academicReportPdf } from "@/lib/export/pdf";
 import { download } from "@/lib/utils";
+import { HOSTED } from "@/lib/hosted";
 
 const stamp = () => new Date().toISOString().slice(0, 10);
 
@@ -42,7 +43,7 @@ export async function exportPdf() {
 export async function clearAllData() {
   suppressSaves(true);
   try {
-    await api("/api/workspace", { method: "DELETE" });
+    if (!HOSTED) await api("/api/workspace", { method: "DELETE" });
     useWorkspace.getState().clearAll();
     useSettings.getState().reset();
     for (const k of Object.keys(localStorage)) if (k.startsWith("gradeos-")) localStorage.removeItem(k);

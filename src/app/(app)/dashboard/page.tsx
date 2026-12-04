@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { HOSTED } from "@/lib/hosted";
 import { useMemo } from "react";
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, LayoutGrid, List, RefreshCw, Sparkles, Camera } from "lucide-react";
 import { toast } from "sonner";
@@ -99,7 +100,7 @@ function Dashboard() {
             <Tip content="Record today's actual grades as a history snapshot">
               <Button variant="outline" size="sm" onClick={() => toast.success(`Saved snapshot for ${takeSnapshot()} course(s)`)}><Camera /> Snapshot</Button>
             </Tip>
-            <Button size="sm" asChild><Link href="/import?method=connect"><RefreshCw /> Sync</Link></Button>
+            <Button size="sm" asChild>{HOSTED ? <Link href="/import"><RefreshCw /> Import</Link> : <Link href="/import?method=connect"><RefreshCw /> Sync</Link>}</Button>
           </>
         }
       />

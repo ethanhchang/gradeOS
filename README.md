@@ -23,6 +23,22 @@ npx playwright install chromium
 
 Production build: `npm run build && npm start`.
 
+## Website version (use it on any device)
+
+GradeOS can also run as a website in **browser-only mode**. Grades are stored only in each visitor's browser and are never sent to the server: files are parsed in the browser, the API is switched off, and a Content Security Policy only lets the page talk to its own site.
+
+Deploy free on Vercel:
+
+1. Sign in at https://vercel.com with your GitHub account.
+2. **Add New → Project**, import this repository, and click **Deploy** (no settings needed — browser-only mode turns on automatically on Vercel).
+3. Open the `….vercel.app` link on any device. On a phone, use **Share → Add to Home Screen** to open it like an app.
+
+To build browser-only mode anywhere else: `GRADEOS_HOSTED=1 npm run build`.
+
+Differences from the computer version:
+- **No Connect** — the sign-in browser must run on your own computer. Import with Connect on the computer version, then Settings → Export & backup → **Full backup**, and restore that file on the website's Import → JSON tab. Saved Infinite Campus pages, CSV and manual entry also work.
+- **Each device keeps its own copy.** Use backup/restore to move data. Clearing the browser's site data deletes it.
+
 ## Getting your grades in
 
 | Method | How |

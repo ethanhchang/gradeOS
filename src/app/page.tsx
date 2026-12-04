@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { ArrowRight, FileCode2, Link2, Lock, ShieldCheck, Sparkles, HardDrive, Grid3x3, Target, FlaskConical } from "lucide-react";
+import { ArrowRight, FileCode2, Link2, Lock, ShieldCheck, Sparkles, HardDrive, Grid3x3, Target, FlaskConical, Upload } from "lucide-react";
+import { HOSTED } from "@/lib/hosted";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/shared/logo";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
@@ -47,10 +48,10 @@ export default function Landing() {
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-2.5 sm:flex-row">
             <Button size="lg" asChild>
-              <Link href="/import?method=connect"><Link2 /> Connect Infinite Campus</Link>
+              {HOSTED ? <Link href="/import?method=html"><FileCode2 /> Import my grades</Link> : <Link href="/import?method=connect"><Link2 /> Connect Infinite Campus</Link>}
             </Button>
             <Button size="lg" variant="outline" asChild>
-              <Link href="/import?method=html"><FileCode2 /> Import HTML</Link>
+              {HOSTED ? <Link href="/import?method=json"><Upload /> Restore a backup</Link> : <Link href="/import?method=html"><FileCode2 /> Import HTML</Link>}
             </Button>
             <Button
               size="lg"
@@ -80,8 +81,8 @@ export default function Landing() {
         <section aria-labelledby="privacy" className="mx-auto mt-10 max-w-4xl rounded-xl border border-border bg-card/60 p-5">
           <h2 id="privacy" className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="size-4 text-grade-a" /> Private by design</h2>
           <ul className="mt-3 grid gap-3 text-sm text-muted-foreground sm:grid-cols-3">
-            <li className="flex gap-2"><HardDrive className="mt-0.5 size-4 shrink-0" /> Grades are stored locally on this computer in a SQLite database and your browser. Nothing is sent to third parties.</li>
-            <li className="flex gap-2"><Lock className="mt-0.5 size-4 shrink-0" /> You sign in to ClassLink and Microsoft yourself. GradeOS never sees or stores your password or MFA codes.</li>
+            <li className="flex gap-2"><HardDrive className="mt-0.5 size-4 shrink-0" /> {HOSTED ? "Grades are stored only in this browser on this device — never on a server. Nothing is sent to third parties." : "Grades are stored locally on this computer in a SQLite database and your browser. Nothing is sent to third parties."}</li>
+            <li className="flex gap-2"><Lock className="mt-0.5 size-4 shrink-0" /> {HOSTED ? "GradeOS never asks for your school password. You save your grades page from Infinite Campus yourself and import the file." : "You sign in to ClassLink and Microsoft yourself. GradeOS never sees or stores your password or MFA codes."}</li>
             <li className="flex gap-2"><ShieldCheck className="mt-0.5 size-4 shrink-0" /> Delete everything at any time from Settings. GradeOS is an independent tool, not affiliated with SRVUSD or Infinite Campus.</li>
           </ul>
         </section>

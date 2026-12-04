@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/misc";
 import { useWorkspace } from "@/stores/workspace-store";
 import { useSettings } from "@/stores/settings-store";
 import { api, ApiError } from "@/lib/api";
+import { HOSTED } from "@/lib/hosted";
 import type { AppSettings, Workspace } from "@/types/domain";
 
 const SAVE_DEBOUNCE_MS = 800;
@@ -28,6 +29,12 @@ function usePersistence() {
       await Promise.all([useWorkspace.persist.rehydrate(), useSettings.persist.rehydrate()]);
       if (cancelled) return;
       useWorkspace.getState().setHydrated(true);
+      if (HOSTED) {
+        // Browser-only: localStorage is the only store.
+        useWorkspace.getState().setSaveStatus("idle");
+        useWorkspace.getState().setServerChecked(true);
+        return;
+      }
       try {
         const res = await api<{ data: { workspace: Workspace; settings: AppSettings } | null }>("/api/workspace");
         const local = useWorkspace.getState().workspace;
@@ -71,7 +78,7 @@ function usePersistence() {
 
   const schedule = (delay = SAVE_DEBOUNCE_MS) => {
     if (timer.current) clearTimeout(timer.current);
-    if (savesSuppressed) return;
+    if (savesSuppressed || HOSTED) return;
     useWorkspace.getState().setSaveStatus("saving");
     timer.current = setTimeout(() => void save(), delay);
     pendingTimer = timer.current;

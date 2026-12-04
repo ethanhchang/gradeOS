@@ -11,6 +11,10 @@ import { NextResponse, type NextRequest } from "next/server";
 const LOOPBACK = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
 
 export function middleware(req: NextRequest) {
+  // Hosted website: there is no server-side storage or sign-in browser. Grade data never reaches the server.
+  if (process.env.NEXT_PUBLIC_GRADEOS_HOSTED === "1") {
+    return NextResponse.json({ error: "Not available on the hosted version of GradeOS." }, { status: 404 });
+  }
   const host = req.headers.get("host") ?? "";
   if (process.env.GRADEOS_ALLOW_REMOTE !== "1" && !LOOPBACK.test(host)) {
     return NextResponse.json({ error: "GradeOS API is only available on this computer." }, { status: 403 });

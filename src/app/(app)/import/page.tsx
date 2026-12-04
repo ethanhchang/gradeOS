@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Download } from "lucide-react";
+import { Download, Laptop } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/shared/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger, Card } from "@/components/ui/misc";
@@ -14,6 +14,15 @@ import type { ImportReport } from "@/lib/import/types";
 import type { DataOrigin } from "@/types/domain";
 import { useWorkspace } from "@/stores/workspace-store";
 import { importBackup, isBackup } from "@/lib/export/backup";
+import { HOSTED } from "@/lib/hosted";
+import { download } from "@/lib/utils";
+
+/** Parse a file in the browser (hosted mode) — the file never leaves this device. */
+async function parseLocally(kind: "html" | "csv" | "json", content: string): Promise<ImportReport> {
+  if (kind === "html") return (await import("@/lib/import/html-parser")).parseHtml(content);
+  if (kind === "csv") return (await import("@/lib/import/csv-parser")).parseCsvText(content);
+  return (await import("@/lib/import/json-parser")).parseJsonText(content);
+}
 
 const MAX = 15 * 1024 * 1024;
 
@@ -42,8 +51,10 @@ export default function ImportPage() {
         router.push("/dashboard");
         return;
       }
-      const r = await api<{ report: ImportReport }>("/api/import/parse", { method: "POST", body: JSON.stringify({ kind, content, filename: file.name, storeRaw: true, studentId }) });
-      setReport({ r: r.report, origin: kind === "html" ? "import-html" : kind === "csv" ? "import-csv" : "import-json" });
+      const parsed = HOSTED
+        ? await parseLocally(kind, content)
+        : (await api<{ report: ImportReport }>("/api/import/parse", { method: "POST", body: JSON.stringify({ kind, content, filename: file.name, storeRaw: true, studentId }) })).report;
+      setReport({ r: parsed, origin: kind === "html" ? "import-html" : kind === "csv" ? "import-csv" : "import-json" });
     } catch (e) {
       toast.error((e as Error).message || "Could not read the file.");
     } finally {
@@ -76,7 +87,7 @@ export default function ImportPage() {
             <TabsTrigger value="manual">Manual entry</TabsTrigger>
           </TabsList>
           <TabsContent value="connect">
-            <ConnectPanel onReport={onSyncReport} />
+            {HOSTED ? <HostedConnectNotice /> : <ConnectPanel onReport={onSyncReport} />}
           </TabsContent>
           <TabsContent value="html" className="space-y-4">
             <Dropzone accept=".html,.htm,text/html" busy={busy} onFile={(f) => handleFile(f, "html")} label="Drop a saved Infinite Campus page (.html / .htm)" hint="In Infinite Campus, open Grades → a course → expand all categories, then use your browser's File → Save Page As. Scripts in the file are never run." />
@@ -99,14 +110,38 @@ export default function ImportPage() {
   );
 }
 
+function HostedConnectNotice() {
+  return (
+    <Card className="space-y-3 p-5 text-sm">
+      <h3 className="flex items-center gap-2 font-medium"><Laptop className="size-4 text-primary" /> Connect works in the computer version</h3>
+      <p className="text-muted-foreground">
+        Connect opens a separate browser window where you sign in to SRVUSD yourself. That window has to run on your own computer, so this website can&apos;t offer it — your school login never goes through a website you don&apos;t control.
+      </p>
+      <p className="font-medium">To get your grades onto this device:</p>
+      <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
+        <li><strong className="font-medium text-foreground">From the computer version:</strong> import with Connect, then go to Settings → Export &amp; backup → Full backup (JSON). Open this site on your other device and restore that file on the JSON tab.</li>
+        <li><strong className="font-medium text-foreground">From a saved page:</strong> on a computer, save your Infinite Campus Grades page and import it on the HTML tab.</li>
+        <li><strong className="font-medium text-foreground">By hand:</strong> use Manual entry.</li>
+      </ol>
+    </Card>
+  );
+}
+
+const TEMPLATE_FILES = { csv: ["text/csv", "gradeos-template.csv"], json: ["application/json", "gradeos-template.json"], html: ["text/plain", "gradeos-template.html"] } as const;
+
 function TemplateLinks() {
+  const get = async (k: keyof typeof TEMPLATE_FILES) => {
+    const t = await import("@/lib/import/templates");
+    const body = k === "csv" ? (await import("@/lib/import/csv-parser")).CSV_TEMPLATE + "\n" : k === "json" ? t.JSON_TEMPLATE : t.HTML_TEMPLATE;
+    download(TEMPLATE_FILES[k][1], body, TEMPLATE_FILES[k][0]);
+  };
   return (
     <Card className="flex flex-wrap items-center gap-3 p-4 text-sm">
       <span className="text-muted-foreground">Download a template:</span>
-      {["csv", "json", "html"].map((k) => (
-        <a key={k} href={`/api/templates/${k}`} className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs hover:bg-muted" download>
+      {(Object.keys(TEMPLATE_FILES) as (keyof typeof TEMPLATE_FILES)[]).map((k) => (
+        <button key={k} type="button" onClick={() => void get(k)} className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs hover:bg-muted">
           <Download className="size-3.5" /> {k.toUpperCase()}
-        </a>
+        </button>
       ))}
     </Card>
   );
@@ -121,6 +156,7 @@ function Steps() {
         <li>Go to <em>Grades</em>, choose a course, and expand assignment details for each category.</li>
         <li>Press <kbd className="font-mono">Ctrl/⌘ S</kbd> and save as “Webpage, HTML only” or “Complete”.</li>
         <li>Drop the file above. Repeat for other courses — imports merge by course name.</li>
+        {HOSTED && <li>The file is read in this browser and never uploaded.</li>}
       </ol>
       <TemplateLinks />
     </Card>

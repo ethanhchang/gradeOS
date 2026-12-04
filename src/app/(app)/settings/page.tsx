@@ -17,6 +17,7 @@ import { uid } from "@/lib/utilities/id";
 import { clearAllData, disconnectSync, exportAssignmentsCsv, exportCoursesCsv, exportJson, exportPdf } from "@/lib/data-actions";
 import { importBackup } from "@/lib/export/backup";
 import { cn, fmtDate, relativeTime } from "@/lib/utils";
+import { HOSTED } from "@/lib/hosted";
 import type { Accent, AppSettings, GradingScale } from "@/types/domain";
 
 const ACCENTS: { id: Accent; label: string; swatch: string }[] = [
@@ -332,9 +333,20 @@ function Privacy() {
   return (
     <Section id="privacy" title="Privacy & data" actions={<ShieldCheck className="size-4 text-grade-a" aria-hidden />}>
       <ul className="space-y-1.5 text-sm text-muted-foreground">
-        <li>• Your grades are stored only on this computer: in this browser and in a local SQLite file outside the web root. Nothing is sent to third parties.</li>
-        <li>• GradeOS never stores school or Microsoft passwords, MFA codes, or session cookies. You sign in yourself in a separate browser window, which closes after import.</li>
-        <li>• The local server only answers requests from this machine.</li>
+        {HOSTED ? (
+          <>
+            <li>• Your grades are stored only in this browser on this device. They are never sent to the website&apos;s server or to anyone else — imported files are read in your browser, and the site is locked so it can only talk to itself.</li>
+            <li>• Each device keeps its own copy. To move your grades, export a full backup and restore it on the other device.</li>
+            <li>• Clearing your browser&apos;s site data for this website deletes your grades. Keep a backup.</li>
+            <li>• GradeOS never asks for your school or Microsoft password.</li>
+          </>
+        ) : (
+          <>
+            <li>• Your grades are stored only on this computer: in this browser and in a local SQLite file outside the web root. Nothing is sent to third parties.</li>
+            <li>• GradeOS never stores school or Microsoft passwords, MFA codes, or session cookies. You sign in yourself in a separate browser window, which closes after import.</li>
+            <li>• The local server only answers requests from this machine.</li>
+          </>
+        )}
         <li>• GradeOS is an independent student tool. It is not affiliated with SRVUSD or Infinite Campus, and it does not claim FERPA compliance — no compliance review has been done.</li>
       </ul>
       <div className="grid gap-2 rounded-lg border border-border p-3 text-sm sm:grid-cols-2">
@@ -343,12 +355,12 @@ function Privacy() {
         <div><div className="text-xs text-muted-foreground">Stored</div><div className="font-medium tabular">{ws.courses.length} classes · {ws.assignments.length} assignments · {ws.snapshots.length} snapshots</div></div>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" onClick={async () => { try { await disconnectSync(); toast.success("Sign-in browser closed. No session is kept."); } catch (e) { toast.error((e as Error).message); } }}><Unplug /> Disconnect sign-in session</Button>
+        {!HOSTED && <Button variant="outline" size="sm" onClick={async () => { try { await disconnectSync(); toast.success("Sign-in browser closed. No session is kept."); } catch (e) { toast.error((e as Error).message); } }}><Unplug /> Disconnect sign-in session</Button>}
         <Button variant="outline" size="sm" disabled={!ws.courses.length} onClick={() => setConfirm("courses")}><Trash2 /> Delete imported classes</Button>
         <Button variant="destructive" size="sm" onClick={() => { setTyped(""); setConfirm("all"); }}><AlertTriangle /> Clear all local data</Button>
       </div>
       <Dialog open={confirm != null} onOpenChange={(o) => !o && setConfirm(null)}>
-        <DialogContent title={confirm === "all" ? "Clear all local data?" : "Delete all classes?"} description={confirm === "all" ? "Deletes every class, assignment, scenario, snapshot and setting from this browser and the local database. This cannot be undone." : "Removes every class with its assignments and snapshots. Scenarios are kept but emptied. Export a backup first if you may want them back."}>
+        <DialogContent title={confirm === "all" ? "Clear all local data?" : "Delete all classes?"} description={confirm === "all" ? `Deletes every class, assignment, scenario, snapshot and setting from this browser${HOSTED ? "" : " and the local database"}. This cannot be undone.` : "Removes every class with its assignments and snapshots. Scenarios are kept but emptied. Export a backup first if you may want them back."}>
           {confirm === "all" && (
             <div className="space-y-2 p-5">
               <Label htmlFor="confirmtext" className="text-xs">Type <strong>DELETE</strong> to confirm</Label>
